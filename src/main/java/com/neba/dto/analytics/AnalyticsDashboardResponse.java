@@ -1,4 +1,4 @@
-package com.abuki.dto.analytics;
+package com.neba.dto.analytics;
 
 import java.util.ArrayList;
 import java.util.List;

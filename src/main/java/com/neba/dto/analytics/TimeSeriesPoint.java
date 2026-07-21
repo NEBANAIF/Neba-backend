@@ -1,4 +1,4 @@
-package com.abuki.dto.analytics;
+package com.neba.dto.analytics;
 
 public class TimeSeriesPoint {
 

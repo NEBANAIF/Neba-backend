@@ -1,6 +1,6 @@
 package com.neba.controller;
 
-import com.abuki.dto.analytics.AnalyticsDashboardResponse;
+import com.neba.dto.analytics.AnalyticsDashboardResponse;
 import com.neba.service.AnalyticsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;

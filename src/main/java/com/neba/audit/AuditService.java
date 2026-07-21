@@ -1,4 +1,4 @@
-package com.abuki.audit;
+package com.neba.audit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

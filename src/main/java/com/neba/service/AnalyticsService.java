@@ -1,8 +1,8 @@
 package com.neba.service;
 
-import com.abuki.dto.analytics.AnalyticsDashboardResponse;
-import com.abuki.dto.analytics.TimeSeriesPoint;
-import com.abuki.dto.analytics.TopProductEntry;
+import com.neba.dto.analytics.AnalyticsDashboardResponse;
+import com.neba.dto.analytics.TimeSeriesPoint;
+import com.neba.dto.analytics.TopProductEntry;
 import com.neba.model.Sale;
 import com.neba.repository.ExpenseRepository;
 import com.neba.repository.ProductRepository;
