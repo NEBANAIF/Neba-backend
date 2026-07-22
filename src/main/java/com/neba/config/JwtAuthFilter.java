@@ -38,7 +38,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         // Public endpoints — skip JWT check entirely
         // Including /api/setup/** for initial admin creation
-        if (uri.startsWith("/api/auth/") || uri.startsWith("/api/setup/") || uri.equals("/actuator/health")) {
+        // /api/ping is the lightweight keep-alive endpoint pinged by cron-job.org
+        if (uri.startsWith("/api/auth/") || uri.startsWith("/api/setup/")
+                || uri.equals("/actuator/health") || uri.equals("/api/ping")) {
             chain.doFilter(request, response);
             return;
         }

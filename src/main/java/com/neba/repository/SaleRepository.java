@@ -1,6 +1,8 @@
 package com.neba.repository;
 
 import com.neba.model.Sale;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -31,6 +33,31 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     /** All sales ordered newest first */
     @Query("SELECT s FROM Sale s ORDER BY s.saleDate DESC, s.saleTime DESC")
     List<Sale> findAllOrderedByDate();
+
+    // ── Paginated + searchable listing (powers the Sales page table) ───────────
+    //
+    // findAllOrderedByDate() above loads EVERY row into memory every time —
+    // fine at dozens of sales, gets slow and wasteful once the table has
+    // thousands+. This query instead asks the database for exactly one
+    // page of rows (LIMIT/OFFSET under the hood via Pageable), so response
+    // time and payload size stay flat as the table grows.
+    //
+    // search matches customer name OR product name, case-insensitive,
+    // substring match. Pass null/blank to skip the search filter.
+    // NOTE: this is plain substring matching (not the smarter word-boundary
+    // "Nebil vs Nebila" matching used on some other pages) — good enough at
+    // moderate scale, but the same collision the frontend fixed elsewhere
+    // (searching "nebil" also matching "nebila") can still happen here.
+    // Worth porting that same word-boundary logic into SQL if this list
+    // grows large enough for it to matter in practice.
+    //
+    // date filters to a single sale date. Pass null to skip.
+    @Query("SELECT s FROM Sale s WHERE " +
+           "(:search IS NULL OR :search = '' " +
+           "  OR LOWER(s.customerName) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "  OR LOWER(s.product.name) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+           "AND (:date IS NULL OR s.saleDate = :date)")
+    Page<Sale> search(@Param("search") String search, @Param("date") LocalDate date, Pageable pageable);
 
     // ── Simple aggregates ─────────────────────────────────────────────────────
 

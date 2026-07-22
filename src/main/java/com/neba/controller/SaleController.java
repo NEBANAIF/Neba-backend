@@ -3,6 +3,11 @@ package com.neba.controller;
 import com.neba.model.Sale;
 import com.neba.service.SaleService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,9 +21,9 @@ import java.util.Map;
  * ─────────────────────────────────────────────────────────────────────────
  *  Sale Controller — Role-Based Access
  *
- *  ADMIN:  GET all, GET by id, POST (record), DELETE
- *  WORKER: GET /today (today only), POST (record sale)
- *          DELETE → 403 (blocked in SecurityConfig)
+ *  ADMIN:  GET all, GET by id, POST (record), PUT payment (loans), DELETE
+ *  WORKER: GET all, GET /today, POST (record sale), PUT payment (loans)
+ *          GET by id → 403 (admin only) · DELETE → 403 (blocked)
  *
  *  The /today endpoint is used by the frontend when the logged-in user is WORKER.
  * ─────────────────────────────────────────────────────────────────────────
@@ -30,11 +35,34 @@ public class SaleController {
     @Autowired
     private SaleService saleService;
 
-    // ── GET /api/sales — ADMIN only (all sales) ───────────────────────────
+    // ── GET /api/sales — ADMIN + WORKER (view full sales history) ─────────
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     public ResponseEntity<List<Sale>> getAll() {
         return ResponseEntity.ok(saleService.getAll());
+    }
+
+    // ── GET /api/sales/page — ADMIN + WORKER (paginated, searchable listing) ──
+    // This is the endpoint the Sales page table uses. Unlike getAll() above,
+    // it only loads one page of rows from the database (LIMIT/OFFSET under
+    // the hood), so it stays fast and the response stays small no matter
+    // how many sales pile up over time — the old approach of fetching
+    // everything and paging through it in the browser doesn't scale past
+    // a few thousand rows.
+    //
+    //   page   — zero-based page index (default 0)
+    //   size   — rows per page (default 20)
+    //   search — matches customer name or product name, case-insensitive
+    //   date   — filter to one sale date, e.g. ?date=2026-07-22
+    @GetMapping("/page")
+    @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
+    public ResponseEntity<Page<Sale>> getPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate date) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "saleDate", "saleTime"));
+        return ResponseEntity.ok(saleService.search(search, date, pageable));
     }
 
     // ── GET /api/sales/today — WORKER + ADMIN (only today's sales) ────────
@@ -75,9 +103,9 @@ public class SaleController {
         }
     }
 
-    // ── PUT /api/sales/{id}/payment — ADMIN only (update loan payment) ────
+    // ── PUT /api/sales/{id}/payment — ADMIN + WORKER (record loan payment) ─
     @PutMapping("/{id}/payment")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     public ResponseEntity<?> updatePayment(
             @PathVariable Long id,
             @RequestBody Map<String, Object> body) {

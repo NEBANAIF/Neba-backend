@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +35,17 @@ public class SaleService {
     @Transactional(readOnly = true)
     public List<Sale> getAll() {
         return saleRepository.findAllOrderedByDate();
+    }
+
+    // Not cached, deliberately: the whole point of this method is that it
+    // only ever touches one page of rows via the database's LIMIT/OFFSET,
+    // so it's already cheap. Caching it would mean caching a separate
+    // entry per (search, date, page, size) combination — an unbounded,
+    // constantly-changing cache that costs more to maintain than the
+    // query itself costs to run.
+    @Transactional(readOnly = true)
+    public Page<Sale> search(String search, LocalDate date, Pageable pageable) {
+        return saleRepository.search(search, date, pageable);
     }
 
     // Queries only the requested date's rows (indexed column) instead of

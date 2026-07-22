@@ -9,7 +9,8 @@ import java.time.LocalDateTime;
 @Table(name = "sales", indexes = {
     @Index(name = "idx_sales_sale_date", columnList = "sale_date"),
     @Index(name = "idx_sales_remaining_loan", columnList = "remaining_loan"),
-    @Index(name = "idx_sales_product_id", columnList = "product_id")
+    @Index(name = "idx_sales_product_id", columnList = "product_id"),
+    @Index(name = "idx_sales_customer_name", columnList = "customer_name")
 })
 public class Sale {
 
