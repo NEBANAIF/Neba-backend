@@ -7,7 +7,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Product repository — includes all methods called by AnalyticsService
@@ -23,9 +22,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     // ── Basic finders ─────────────────────────────────────────────────────────
 
-    /** Find product by its unique SKU code */
-    Optional<Product> findBySku(String sku);
-
     /** All products with a specific status string */
     List<Product> findByStatus(String status);
 
@@ -33,12 +29,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findByCategory(String category);
 
     /**
-     * Full-text search across name, SKU, and category (case-insensitive).
+     * Full-text search across name and category (case-insensitive).
      * Uses JPQL LOWER + CONCAT — works on both PostgreSQL and H2.
      */
     @Query("SELECT p FROM Product p WHERE " +
            "LOWER(p.name)     LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "LOWER(p.sku)      LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
            "LOWER(p.category) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     List<Product> search(@Param("keyword") String keyword);
 

@@ -10,12 +10,16 @@ import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * ─────────────────────────────────────────────────────────────────────────
@@ -35,11 +39,53 @@ public class SaleController {
     @Autowired
     private SaleService saleService;
 
+    // ── Role helper ──────────────────────────────────────────────
+    // Product cost is admin-only — mask it out of the nested product on
+    // every sale a worker can see, same as ProductController does.
+    private boolean isWorker() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) return false;
+        return auth.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch("ROLE_WORKER"::equals);
+    }
+
+    // Builds a shallow copy of the sale with its nested product's cost
+    // nulled out — never mutates the original (some sale lists are cached).
+    private Sale maskCost(Sale s) {
+        if (s == null || !isWorker() || s.getProduct() == null) return s;
+        Sale copy = new Sale();
+        copy.setId(s.getId());
+        copy.setProduct(s.getProduct().withoutCost());
+        copy.setQuantity(s.getQuantity());
+        copy.setPrice(s.getPrice());
+        copy.setTotal(s.getTotal());
+        copy.setCustomerName(s.getCustomerName());
+        copy.setRecordedBy(s.getRecordedBy());
+        copy.setSaleDate(s.getSaleDate());
+        copy.setSaleTime(s.getSaleTime());
+        copy.setCreatedAt(s.getCreatedAt());
+        copy.setPaymentStatus(s.getPaymentStatus());
+        copy.setPaidAmount(s.getPaidAmount());
+        copy.setRemainingLoan(s.getRemainingLoan());
+        return copy;
+    }
+
+    private List<Sale> maskCost(List<Sale> sales) {
+        if (!isWorker()) return sales;
+        return sales.stream().map(this::maskCost).collect(Collectors.toList());
+    }
+
+    private Page<Sale> maskCost(Page<Sale> page) {
+        if (!isWorker()) return page;
+        return page.map(this::maskCost);
+    }
+
     // ── GET /api/sales — ADMIN + WORKER (view full sales history) ─────────
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     public ResponseEntity<List<Sale>> getAll() {
-        return ResponseEntity.ok(saleService.getAll());
+        return ResponseEntity.ok(maskCost(saleService.getAll()));
     }
 
     // ── GET /api/sales/page — ADMIN + WORKER (paginated, searchable listing) ──
@@ -62,7 +108,7 @@ public class SaleController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate date) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "saleDate", "saleTime"));
-        return ResponseEntity.ok(saleService.search(search, date, pageable));
+        return ResponseEntity.ok(maskCost(saleService.search(search, date, pageable)));
     }
 
     // ── GET /api/sales/today — WORKER + ADMIN (only today's sales) ────────
@@ -75,7 +121,7 @@ public class SaleController {
         // in Java — this used to load and deserialize every historical sale
         // just to throw most of it away, which gets slower every day as the
         // table grows.
-        return ResponseEntity.ok(saleService.getByDate(LocalDate.now()));
+        return ResponseEntity.ok(maskCost(saleService.getByDate(LocalDate.now())));
     }
 
     // ── GET /api/sales/{id} — ADMIN only ──────────────────────────────────
@@ -97,7 +143,7 @@ public class SaleController {
             if (sale.getRecordedBy() == null || sale.getRecordedBy().isBlank()) {
                 sale.setRecordedBy(email);
             }
-            return ResponseEntity.ok(saleService.recordSale(sale));
+            return ResponseEntity.ok(maskCost(saleService.recordSale(sale)));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -113,7 +159,7 @@ public class SaleController {
             Double newPaidAmount = body.get("paidAmount") instanceof Number n
                     ? n.doubleValue()
                     : Double.parseDouble(body.get("paidAmount").toString());
-            return ResponseEntity.ok(saleService.updateSalePayment(id, newPaidAmount));
+            return ResponseEntity.ok(maskCost(saleService.updateSalePayment(id, newPaidAmount)));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

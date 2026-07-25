@@ -14,13 +14,9 @@ public class Product {
     @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false, unique = true)
-    private String sku;
-
     @Column(nullable = false)
     private Double price;
 
-    @Column(nullable = false)
     private Double cost = 0.0;
 
     @Column(nullable = false)
@@ -74,9 +70,6 @@ public class Product {
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
-    public String getSku() { return sku; }
-    public void setSku(String sku) { this.sku = sku; }
-
     public Double getPrice() { return price; }
     public void setPrice(Double price) { this.price = price; }
 
@@ -103,4 +96,25 @@ public class Product {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    /**
+     * Returns a detached copy of this product with cost nulled out.
+     * Used to hide cost from WORKER-role responses without mutating
+     * the original entity (which may be a shared Caffeine-cached object).
+     */
+    public Product withoutCost() {
+        Product copy = new Product();
+        copy.setId(id);
+        copy.setName(name);
+        copy.setPrice(price);
+        copy.setCost(null);
+        copy.setStock(stock);
+        copy.setMinStock(minStock);
+        copy.setCategory(category);
+        copy.setDescription(description);
+        copy.setStatus(status);
+        copy.setCreatedAt(createdAt);
+        copy.setUpdatedAt(updatedAt);
+        return copy;
+    }
 }

@@ -62,7 +62,7 @@ public class ProductService {
     }
 
     /**
-     * Full-text search across name, SKU, and category.
+     * Full-text search across name and category.
      * Cached per keyword so repeated identical searches are instant.
      */
     @Cacheable(value = "products", key = "'search:' + #keyword")
@@ -99,10 +99,6 @@ public class ProductService {
      */
     @CacheEvict(value = "products", allEntries = true)
     public Product create(Product product) {
-        // Validate SKU uniqueness
-        if (productRepository.findBySku(product.getSku()).isPresent()) {
-            throw new RuntimeException("SKU already exists: " + product.getSku());
-        }
         if (product.getCost()     == null) product.setCost(0.0);
         if (product.getStock()    == null) product.setStock(0);
         if (product.getMinStock() == null) product.setMinStock(30);
@@ -126,17 +122,9 @@ public class ProductService {
         Product existing = productRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Product not found with id: " + id));
 
-        // If SKU changed, check uniqueness
-        if (!existing.getSku().equals(updated.getSku())) {
-            if (productRepository.findBySku(updated.getSku()).isPresent()) {
-                throw new RuntimeException("SKU already exists: " + updated.getSku());
-            }
-        }
-
         existing.setName(updated.getName());
-        existing.setSku(updated.getSku());
         existing.setPrice(updated.getPrice());
-        existing.setCost(updated.getCost() != null ? updated.getCost() : 0.0);
+        existing.setCost(updated.getCost() != null ? updated.getCost() : existing.getCost());
         existing.setMinStock(updated.getMinStock() != null ? updated.getMinStock() : 30);
         existing.setCategory(updated.getCategory());
         existing.setDescription(updated.getDescription());
