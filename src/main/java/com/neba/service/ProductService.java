@@ -99,6 +99,7 @@ public class ProductService {
      */
     @CacheEvict(value = "products", allEntries = true)
     public Product create(Product product) {
+        if (product.getPrice()    == null) product.setPrice(0.0);
         if (product.getCost()     == null) product.setCost(0.0);
         if (product.getStock()    == null) product.setStock(0);
         if (product.getMinStock() == null) product.setMinStock(30);
@@ -123,7 +124,7 @@ public class ProductService {
                 .orElseThrow(() -> new RuntimeException("Product not found with id: " + id));
 
         existing.setName(updated.getName());
-        existing.setPrice(updated.getPrice());
+        existing.setPrice(updated.getPrice() != null ? updated.getPrice() : existing.getPrice());
         existing.setCost(updated.getCost() != null ? updated.getCost() : existing.getCost());
         existing.setMinStock(updated.getMinStock() != null ? updated.getMinStock() : 30);
         existing.setCategory(updated.getCategory());
